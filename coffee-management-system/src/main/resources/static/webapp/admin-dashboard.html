@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - Bean & Brew</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="index.html" class="navbar-brand">
+                <i class="fas fa-mug-hot"></i>
+                <span>Bean & Brew</span>
+            </a>
+            <div class="navbar-menu">
+                <span style="color: var(--coffee-cream);">Admin Dashboard</span>
+                <a href="#" onclick="CoffeeShop.handleLogout()" class="navbar-btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <aside class="dashboard-sidebar">
+            <div class="dashboard-menu">
+                <a href="admin-dashboard.html" class="dashboard-link active">
+                    <i class="fas fa-chart-pie"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="menu.html" class="dashboard-link">
+                    <i class="fas fa-utensils"></i>
+                    <span>Menu Management</span>
+                </a>
+                <a href="orders.html" class="dashboard-link">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>All Orders</span>
+                </a>
+                <a href="tables.html" class="dashboard-link">
+                    <i class="fas fa-chair"></i>
+                    <span>Table Bookings</span>
+                </a>
+                <a href="#" class="dashboard-link">
+                    <i class="fas fa-users"></i>
+                    <span>Users</span>
+                </a>
+                <a href="#" class="dashboard-link">
+                    <i class="fas fa-cog"></i>
+                    <span>Settings</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="dashboard-main">
+            <div class="dashboard-header">
+                <h1 class="dashboard-title">Admin Dashboard</h1>
+                <p>Welcome back, <span id="userName">Admin</span>!</p>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon primary">
+                        <i class="fas fa-users"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="totalUsers">0</h3>
+                        <p>Total Users</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon success">
+                        <i class="fas fa-shopping-bag"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="totalOrders">0</h3>
+                        <p>Total Orders</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon warning">
+                        <i class="fas fa-utensils"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="totalMenuItems">0</h3>
+                        <p>Menu Items</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon danger">
+                        <i class="fas fa-chair"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="activeTables">0</h3>
+                        <p>Active Tables</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts -->
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Orders Per Day</h3>
+                    <canvas id="ordersChart"></canvas>
+                </div>
+                <div class="chart-card">
+                    <h3>Menu Categories</h3>
+                    <canvas id="categoryChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Revenue Card -->
+            <div class="stat-card" style="margin-bottom: 2rem;">
+                <div class="stat-icon success">
+                    <i class="fas fa-dollar-sign"></i>
+                </div>
+                <div class="stat-info">
+                    <h3 id="totalRevenue">$0.00</h3>
+                    <p>Total Revenue</p>
+                </div>
+            </div>
+
+            <!-- Recent Orders -->
+            <div class="table-card">
+                <h3>Recent Orders</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="recentOrders">
+                        <tr>
+                            <td colspan="6" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        // Check auth and role
+        if (!CoffeeShop.requireRole(['ADMIN'])) {
+            throw new Error('Unauthorized');
+        }
+
+        // Load user info
+        const user = CoffeeShop.Auth.getUser();
+        document.getElementById('userName').textContent = user.name;
+
+        // Load dashboard data
+        async function loadDashboard() {
+            try {
+                // Summary stats
+                const summary = await CoffeeShop.AnalyticsService.getSummary();
+                document.getElementById('totalUsers').textContent = summary.totalUsers;
+                document.getElementById('totalOrders').textContent = summary.totalOrders;
+                document.getElementById('totalMenuItems').textContent = summary.totalMenuItems;
+                document.getElementById('activeTables').textContent = summary.activeTables;
+
+                // Revenue
+                const revenue = await CoffeeShop.AnalyticsService.getRevenue();
+                document.getElementById('totalRevenue').textContent = '$' + revenue.totalRevenue.toFixed(2);
+
+                // Orders chart
+                const ordersData = await CoffeeShop.AnalyticsService.getOrdersPerDay();
+                const orderLabels = ordersData.map(o => o.date);
+                const orderCounts = ordersData.map(o => o.count);
+                
+                if (orderLabels.length > 0) {
+                    new Chart(document.getElementById('ordersChart').getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: orderLabels,
+                            datasets: [{
+                                label: 'Orders',
+                                data: orderCounts,
+                                backgroundColor: 'rgba(201, 169, 98, 0.8)',
+                                borderColor: 'rgba(201, 169, 98, 1)',
+                                borderWidth: 1
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            scales: { y: { beginAtZero: true } }
+                        }
+                    });
+                }
+
+                // Category chart
+                const categoryData = await CoffeeShop.AnalyticsService.getCategoryDistribution();
+                const categoryLabels = categoryData.map(c => c.category);
+                const categoryCounts = categoryData.map(c => c.count);
+                
+                if (categoryLabels.length > 0) {
+                    new Chart(document.getElementById('categoryChart').getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: categoryLabels,
+                            datasets: [{
+                                data: categoryCounts,
+                                backgroundColor: [
+                                    'rgba(201, 169, 98, 0.8)',
+                                    'rgba(44, 24, 16, 0.8)',
+                                    'rgba(139, 90, 43, 0.8)',
+                                    'rgba(212, 165, 116, 0.8)',
+                                    'rgba(76, 175, 80, 0.8)',
+                                    'rgba(33, 150, 243, 0.8)'
+                                ]
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            plugins: { legend: { position: 'bottom' } }
+                        }
+                    });
+                }
+
+                // Recent orders
+                const orders = await CoffeeShop.OrderService.getAllOrders();
+                const recentOrders = orders.slice(0, 10);
+                
+                document.getElementById('recentOrders').innerHTML = recentOrders.map(order => `
+                    <tr>
+                        <td>#${order.orderId}</td>
+                        <td>${order.user?.name || 'N/A'}</td>
+                        <td>${order.orderItems?.length || 0} items</td>
+                        <td>$${order.totalPrice?.toFixed(2) || '0.00'}</td>
+                        <td><span class="status-badge ${order.status.toLowerCase()}">${order.status}</span></td>
+                        <td>${new Date(order.createdAt).toLocaleDateString()}</td>
+                    </tr>
+                `).join('');
+
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+                CoffeeShop.Toast.show('Error loading dashboard data', 'error');
+            }
+        }
+
+        loadDashboard();
+    </script>
+</body>
+</html>
+

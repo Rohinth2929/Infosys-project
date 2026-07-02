@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orders - Bean & Brew</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="index.html" class="navbar-brand">
+                <i class="fas fa-mug-hot"></i>
+                <span>Bean & Brew</span>
+            </a>
+            <div class="navbar-menu">
+                <a href="index.html" class="navbar-link">Home</a>
+                <a href="menu.html" class="navbar-link">Menu</a>
+                <a href="#" onclick="CoffeeShop.handleLogout()" class="navbar-btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="menu-page">
+        <div class="section-header" style="margin-top: 2rem;">
+            <p class="section-subtitle">Track Your Orders</p>
+            <h2 class="section-title">All Orders</h2>
+        </div>
+
+        <div style="max-width: 1000px; margin: 0 auto; padding: 0 2rem;">
+            <!-- Order Status Filters -->
+            <div class="menu-filters" style="margin-bottom: 2rem;">
+                <button class="filter-btn active" data-status="all">All Orders</button>
+                <button class="filter-btn" data-status="PENDING">Pending</button>
+                <button class="filter-btn" data-status="CONFIRMED">Confirmed</button>
+                <button class="filter-btn" data-status="PREPARING">Preparing</button>
+                <button class="filter-btn" data-status="READY">Ready</button>
+                <button class="filter-btn" data-status="DELIVERED">Delivered</button>
+            </div>
+
+            <!-- Orders List -->
+            <div id="ordersList">
+                <p style="text-align: center; padding: 3rem;">Loading orders...</p>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        let allOrders = [];
+
+        async function loadOrders() {
+            try {
+                if (CoffeeShop.Auth.isAuthenticated()) {
+                    const user = CoffeeShop.Auth.getUser();
+                    if (user.role === 'ADMIN' || user.role === 'WAITER' || user.role === 'CHEF') {
+                        allOrders = await CoffeeShop.OrderService.getAllOrders();
+                    } else {
+                        allOrders = await CoffeeShop.OrderService.getOrdersByUser(user.userId);
+                    }
+                } else {
+                    allOrders = [];
+                }
+                renderOrders(allOrders);
+            } catch (error) {
+                console.error('Error loading orders:', error);
+                document.getElementById('ordersList').innerHTML = '<p style="text-align: center; padding: 3rem;">Please login to view orders</p>';
+            }
+        }
+
+        function renderOrders(orders) {
+            if (orders.length === 0) {
+                document.getElementById('ordersList').innerHTML = `
+                    <div class="table-card" style="text-align: center; padding: 3rem;">
+                        <i class="fas fa-shopping-bag" style="font-size: 4rem; color: var(--coffee-light); margin-bottom: 1rem;"></i>
+                        <h3>No orders found</h3>
+                        <p style="color: #666; margin: 1rem 0;">Start ordering from our menu!</p>
+                        <a href="menu.html" class="navbar-btn btn-primary">View Menu</a>
+                    </div>
+                `;
+                return;
+            }
+
+            document.getElementById('ordersList').innerHTML = orders.map(order => `
+                <div class="table-card" style="margin-bottom: 1.5rem;">
+                    <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+                        <div>
+                            <h3 style="margin-bottom: 0.3rem;">Order #${order.orderId}</h3>
+                            <p style="color: #666; font-size: 0.9rem;">${order.user?.name || 'Customer'} • ${order.coffeeTable?.tableNumber || 'Takeaway'}</p>
+                        </div>
+                        <div style="text-align: right;">
+                            <span class="status-badge ${order.status.toLowerCase()}">${order.status}</span>
+                            <p style="font-size: 1.2rem; font-weight: 700; margin-top: 0.5rem;">$${order.totalPrice?.toFixed(2) || '0.00'}</p>
+                        </div>
+                    </div>
+                    
+                    <div style="background: var(--coffee-lighter); padding: 1rem; border-radius: 8px; margin-bottom: 1rem;">
+                        <p style="font-weight: 600; margin-bottom: 0.5rem;">Order Items:</p>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.5rem;">
+                            ${order.orderItems?.map(item => `
+                                <span style="background: white; padding: 0.3rem 0.8rem; border-radius: 4px; font-size: 0.9rem;">
+                                    ${item.menuItem?.name || 'Item'} x${item.quantity}
+                                </span>
+                            `).join('') || '<span>No items</span>'}
+                        </div>
+                    </div>
+                    
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.85rem; color: #666;">
+                        <span><i class="fas fa-clock"></i> ${new Date(order.createdAt).toLocaleString()}</span>
+                        ${order.notes ? `<span><i class="fas fa-sticky-note"></i> ${order.notes}</span>` : ''}
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Filter by status
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (btn.dataset.status) {
+                    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    
+                    const status = btn.dataset.status;
+                    if (status === 'all') {
+                        renderOrders(allOrders);
+                    } else {
+                        renderOrders(allOrders.filter(o => o.status === status));
+                    }
+                }
+            });
+        });
+
+        loadOrders();
+    </script>
+</body>
+</html>
+

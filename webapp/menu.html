@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Menu - Bean & Brew</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="index.html" class="navbar-brand">
+                <i class="fas fa-mug-hot"></i>
+                <span>Bean & Brew</span>
+            </a>
+            <div class="navbar-menu">
+                <a href="index.html" class="navbar-link">Home</a>
+                <a href="menu.html" class="navbar-link">Menu</a>
+                <a href="#" onclick="CoffeeShop.handleLogout()" class="navbar-btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="menu-page">
+        <div class="section-header" style="margin-top: 2rem;">
+            <p class="section-subtitle">Our Menu</p>
+            <h2 class="section-title">Delicious Coffee & More</h2>
+        </div>
+
+        <!-- Category Filters -->
+        <div class="menu-filters">
+            <button class="filter-btn active" data-category="all">All</button>
+            <button class="filter-btn" data-category="COFFEE">Coffee</button>
+            <button class="filter-btn" data-category="TEA">Tea</button>
+            <button class="filter-btn" data-category="BEVERAGES">Beverages</button>
+            <button class="filter-btn" data-category="PASTRIES">Pastries</button>
+            <button class="filter-btn" data-category="SNACKS">Snacks</button>
+            <button class="filter-btn" data-category="DESSERTS">Desserts</button>
+        </div>
+
+        <!-- Cart Summary -->
+        <div style="position: fixed; bottom: 20px; right: 20px; z-index: 1000;">
+            <button class="navbar-btn btn-primary" style="border-radius: 50%; width: 60px; height: 60px; font-size: 1.5rem; position: relative;" onclick="toggleCart()">
+                <i class="fas fa-shopping-cart"></i>
+                <span id="cartCount" style="position: absolute; top: -5px; right: -5px; background: var(--accent-red); color: white; border-radius: 50%; width: 24px; height: 24px; font-size: 0.75rem; display: flex; align-items: center; justify-content: center;">0</span>
+            </button>
+        </div>
+
+        <!-- Cart Panel -->
+        <div id="cartPanel" style="display: none; position: fixed; top: 0; right: -400px; width: 400px; height: 100vh; background: white; box-shadow: -4px 0 20px rgba(0,0,0,0.2); z-index: 1001; transition: right 0.3s ease; overflow-y: auto;">
+            <div style="padding: 1.5rem; background: var(--coffee-dark); color: white;">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3><i class="fas fa-shopping-cart"></i> Your Order</h3>
+                    <button onclick="toggleCart()" style="background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer;">&times;</button>
+                </div>
+            </div>
+            <div id="cartItems" style="padding: 1.5rem;">
+                <p style="text-align: center; color: #666;">Your cart is empty</p>
+            </div>
+            <div id="cartFooter" style="padding: 1.5rem; border-top: 1px solid #eee; position: sticky; bottom: 0; background: white;">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 1rem; font-size: 1.2rem; font-weight: 700;">
+                    <span>Total:</span>
+                    <span id="cartTotal">$0.00</span>
+                </div>
+                <div style="margin-bottom: 1rem;">
+                    <label style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Payment Method:</label>
+                    <select id="paymentMethod" style="width: 100%; padding: 0.8rem; border: 2px solid #ddd; border-radius: 10px; font-size: 1rem;">
+                        <option value="CASH">Cash on Delivery</option>
+                        <option value="UPI">UPI / Razorpay</option>
+                        <option value="CARD">Card</option>
+                    </select>
+                </div>
+                <button class="auth-btn" onclick="placeOrder()">
+                    <i class="fas fa-check"></i> Place Order with Razorpay
+                </button>
+            </div>
+        </div>
+
+        <!-- Menu Grid -->
+        <div class="menu-grid" id="menuGrid">
+            <p style="text-align: center; grid-column: 1/-1;">Loading menu...</p>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        let menuItems = [];
+        let cart = [];
+
+        // Load menu
+        async function loadMenu() {
+            try {
+                menuItems = await CoffeeShop.MenuService.getAvailableMenuItems();
+                renderMenu(menuItems);
+            } catch (error) {
+                console.log('Using demo menu items');
+                menuItems = [
+                    { itemId: 1, name: 'Espresso', category: 'COFFEE', price: 120, description: 'Strong and bold single shot' },
+                    { itemId: 2, name: 'Cappuccino', category: 'COFFEE', price: 150, description: 'Classic Italian coffee' },
+                    { itemId: 3, name: 'Latte', category: 'COFFEE', price: 160, description: 'Smooth espresso with steamed milk' },
+                    { itemId: 4, name: 'Mocha', category: 'COFFEE', price: 180, description: 'Chocolate and coffee delight' },
+                    { itemId: 5, name: 'Americano', category: 'COFFEE', price: 130, description: 'Espresso with hot water' },
+                    { itemId: 6, name: 'Flat White', category: 'COFFEE', price: 155, description: 'Velvety microfoam' },
+                    { itemId: 7, name: 'Cold Brew', category: 'COFFEE', price: 175, description: 'Smooth slow-steeped coffee' },
+                    { itemId: 8, name: 'Irish Coffee', category: 'COFFEE', price: 220, description: 'Coffee with whiskey' },
+                    { itemId: 9, name: 'Masala Chai', category: 'TEA', price: 80, description: 'Traditional spiced tea' },
+                    { itemId: 10, name: 'Green Tea', category: 'TEA', price: 90, description: 'Healthy antioxidant tea' },
+                    { itemId: 11, name: 'Tiramisu', category: 'DESSERTS', price: 250, description: 'Italian coffee dessert' },
+                    { itemId: 12, name: 'Croissant', category: 'PASTRIES', price: 120, description: 'Flaky French pastry' }
+                ];
+                renderMenu(menuItems);
+            }
+        }
+
+        // Render menu items
+        function renderMenu(items) {
+            const grid = document.getElementById('menuGrid');
+            grid.innerHTML = items.map(item => `
+                <div class="menu-item">
+                    <div class="menu-item-image">
+                        <i class="fas fa-coffee"></i>
+                    </div>
+                    <div class="menu-item-content">
+                        <p class="menu-item-category">${item.category}</p>
+                        <h3 class="menu-item-name">${item.name}</h3>
+                        <p class="menu-item-desc">${item.description || 'Delicious coffee'}</p>
+                        <div class="menu-item-footer">
+                            <span class="menu-item-price">$${item.price.toFixed(2)}</span>
+                            <button class="add-to-cart-btn" onclick="addToCart(${item.itemId}, '${item.name}', ${item.price})">
+                                <i class="fas fa-plus"></i> Add
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Filter by category
+        document.querySelectorAll('.filter-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                
+                const category = btn.dataset.category;
+                if (category === 'all') {
+                    renderMenu(menuItems);
+                } else {
+                    renderMenu(menuItems.filter(item => item.category === category));
+                }
+            });
+        });
+
+        // Cart functions
+        function addToCart(id, name, price) {
+            const existing = cart.find(item => item.itemId === id);
+            if (existing) {
+                existing.quantity++;
+            } else {
+                cart.push({ itemId: id, name, price, quantity: 1 });
+            }
+            updateCart();
+            CoffeeShop.Toast.show(`${name} added to cart!`, 'success');
+        }
+
+        function updateCart() {
+            document.getElementById('cartCount').textContent = cart.reduce((sum, item) => sum + item.quantity, 0);
+            
+            const cartItems = document.getElementById('cartItems');
+            if (cart.length === 0) {
+                cartItems.innerHTML = '<p style="text-align: center; color: #666;">Your cart is empty</p>';
+            } else {
+                cartItems.innerHTML = cart.map((item, index) => `
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.8rem 0; border-bottom: 1px solid #eee;">
+                        <div>
+                            <strong>${item.name}</strong>
+                            <div style="font-size: 0.85rem; color: #666;">$${item.price.toFixed(2)} x ${item.quantity}</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem;">
+                            <button onclick="updateQuantity(${index}, -1)" style="width: 28px; height: 28px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;">-</button>
+                            <span>${item.quantity}</span>
+                            <button onclick="updateQuantity(${index}, 1)" style="width: 28px; height: 28px; border: 1px solid #ddd; background: white; border-radius: 4px; cursor: pointer;">+</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            const total = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            document.getElementById('cartTotal').textContent = '$' + total.toFixed(2);
+        }
+
+        function updateQuantity(index, delta) {
+            cart[index].quantity += delta;
+            if (cart[index].quantity <= 0) {
+                cart.splice(index, 1);
+            }
+            updateCart();
+        }
+
+        function toggleCart() {
+            const panel = document.getElementById('cartPanel');
+            if (panel.style.display === 'none') {
+                panel.style.display = 'block';
+                setTimeout(() => panel.style.right = '0', 10);
+            } else {
+                panel.style.right = '-400px';
+                setTimeout(() => panel.style.display = 'none', 300);
+            }
+        }
+
+        // Place order
+        async function placeOrder() {
+            if (cart.length === 0) {
+                CoffeeShop.Toast.show('Your cart is empty!', 'error');
+                return;
+            }
+
+            if (!CoffeeShop.Auth.isAuthenticated()) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            try {
+                const user = CoffeeShop.Auth.getUser();
+                const paymentMethod = document.getElementById('paymentMethod').value;
+                const orderData = {
+                    userId: user.userId,
+                    tableId: null,
+                    orderType: 'DINE_IN',
+                    paymentMethod: paymentMethod,
+                    items: cart.map(item => ({
+                        itemId: item.itemId,
+                        quantity: item.quantity
+                    }))
+                };
+
+                const order = await CoffeeShop.OrderService.createOrder(orderData);
+                CoffeeShop.Toast.show('Order #' + order.orderId + ' placed! Use Razorpay for payment.', 'success');
+                cart = [];
+                updateCart();
+                toggleCart();
+                window.location.href = 'customer-dashboard.html';
+            } catch (error) {
+                CoffeeShop.Toast.show('Error placing order: ' + error.message, 'error');
+            }
+        }
+
+        loadMenu();
+    </script>
+</body>
+</html>
+

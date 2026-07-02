@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chef Dashboard - Bean & Brew</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="index.html" class="navbar-brand">
+                <i class="fas fa-mug-hot"></i>
+                <span>Bean & Brew</span>
+            </a>
+            <div class="navbar-menu">
+                <span style="color: var(--coffee-cream);">Kitchen Dashboard</span>
+                <a href="#" onclick="CoffeeShop.handleLogout()" class="navbar-btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <aside class="dashboard-sidebar">
+            <div class="dashboard-menu">
+                <a href="chef-dashboard.html" class="dashboard-link active">
+                    <i class="fas fa-kitchen-set"></i>
+                    <span>Kitchen</span>
+                </a>
+                <a href="orders.html" class="dashboard-link">
+                    <i class="fas fa-list"></i>
+                    <span>All Orders</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="dashboard-main">
+            <div class="dashboard-header">
+                <h1 class="dashboard-title">Kitchen Dashboard</h1>
+                <p>Welcome, Chef <span id="userName">Chef</span>!</p>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon warning">
+                        <i class="fas fa-bell"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="newOrders">0</h3>
+                        <p>New Orders</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon primary">
+                        <i class="fas fa-fire"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="preparingOrders">0</h3>
+                        <p>In Preparation</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon success">
+                        <i class="fas fa-check"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="readyOrders">0</h3>
+                        <p>Ready to Serve</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon danger">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="avgTime">0 min</h3>
+                        <p>Avg. Prep Time</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Kitchen Queue -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 1.5rem;">
+                <!-- New Orders -->
+                <div class="table-card">
+                    <h3 style="color: var(--accent-red);">
+                        <i class="fas fa-bell"></i> New Orders
+                    </h3>
+                    <div id="newOrdersList">
+                        <p style="text-align: center; color: #666; padding: 2rem;">Loading...</p>
+                    </div>
+                </div>
+
+                <!-- In Preparation -->
+                <div class="table-card">
+                    <h3 style="color: var(--accent-blue);">
+                        <i class="fas fa-fire"></i> In Preparation
+                    </h3>
+                    <div id="preparingOrdersList">
+                        <p style="text-align: center; color: #666; padding: 2rem;">Loading...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ready Orders -->
+            <div class="table-card" style="margin-top: 1.5rem;">
+                <h3 style="color: var(--accent-green);">
+                    <i class="fas fa-check-circle"></i> Ready to Serve
+                </h3>
+                <div id="readyOrdersList">
+                    <p style="text-align: center; color: #666; padding: 2rem;">Loading...</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        // Check auth and role
+        if (!CoffeeShop.requireRole(['CHEF', 'ADMIN'])) {
+            throw new Error('Unauthorized');
+        }
+
+        // Load user info
+        const user = CoffeeShop.Auth.getUser();
+        document.getElementById('userName').textContent = user.name;
+
+        // Format order items
+        function formatOrderItems(order) {
+            return order.orderItems?.map(item => 
+                `<span style="display: inline-block; background: var(--coffee-lighter); padding: 0.2rem 0.6rem; border-radius: 4px; margin: 0.2rem;">
+                    ${item.menuItem?.name || 'Item'} x${item.quantity}
+                </span>`
+            ).join('') || 'No items';
+        }
+
+        // Load kitchen orders
+        async function loadKitchen() {
+            try {
+                const orders = await CoffeeShop.OrderService.getActiveOrders();
+                
+                // Filter by status
+                const newOrders = orders.filter(o => o.status === 'PENDING' || o.status === 'CONFIRMED');
+                const preparing = orders.filter(o => o.status === 'PREPARING');
+                const ready = orders.filter(o => o.status === 'READY');
+
+                // Update stats
+                document.getElementById('newOrders').textContent = newOrders.length;
+                document.getElementById('preparingOrders').textContent = preparing.length;
+                document.getElementById('readyOrders').textContent = ready.length;
+
+                // Render new orders
+                document.getElementById('newOrdersList').innerHTML = newOrders.length > 0 ? 
+                    newOrders.map(order => `
+                        <div style="background: #fff5f5; border-left: 4px solid var(--accent-red); padding: 1rem; margin-bottom: 1rem; border-radius: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                <strong>Order #${order.orderId}</strong>
+                                <span style="font-size: 0.85rem; color: #666;">${order.coffeeTable?.tableNumber || 'Takeaway'}</span>
+                            </div>
+                            <div style="margin-bottom: 0.8rem;">${formatOrderItems(order)}</div>
+                            <button class="navbar-btn btn-primary" style="padding: 0.4rem 1rem; font-size: 0.85rem;" 
+                                onclick="startPreparing(${order.orderId})">
+                                <i class="fas fa-play"></i> Start Preparing
+                            </button>
+                        </div>
+                    `).join('') : 
+                    '<p style="text-align: center; color: #666; padding: 2rem;">No new orders</p>';
+
+                // Render preparing orders
+                document.getElementById('preparingOrdersList').innerHTML = preparing.length > 0 ?
+                    preparing.map(order => `
+                        <div style="background: #f0f7ff; border-left: 4px solid var(--accent-blue); padding: 1rem; margin-bottom: 1rem; border-radius: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                <strong>Order #${order.orderId}</strong>
+                                <span style="font-size: 0.85rem; color: #666;">${order.coffeeTable?.tableNumber || 'Takeaway'}</span>
+                            </div>
+                            <div style="margin-bottom: 0.8rem;">${formatOrderItems(order)}</div>
+                            <button class="navbar-btn btn-primary" style="padding: 0.4rem 1rem; font-size: 0.85rem; background: var(--accent-green);" 
+                                onclick="markReady(${order.orderId})">
+                                <i class="fas fa-check"></i> Mark Ready
+                            </button>
+                        </div>
+                    `).join('') :
+                    '<p style="text-align: center; color: #666; padding: 2rem;">No orders in preparation</p>';
+
+                // Render ready orders
+                document.getElementById('readyOrdersList').innerHTML = ready.length > 0 ?
+                    ready.map(order => `
+                        <div style="background: #f0fff0; border-left: 4px solid var(--accent-green); padding: 1rem; margin-bottom: 1rem; border-radius: 8px;">
+                            <div style="display: flex; justify-content: space-between; align-items: center;">
+                                <strong>Order #${order.orderId}</strong>
+                                <span class="status-badge ready">Ready</span>
+                            </div>
+                            <div style="margin-top: 0.5rem; color: #666;">${order.coffeeTable?.tableNumber || 'Takeaway'}</div>
+                        </div>
+                    `).join('') :
+                    '<p style="text-align: center; color: #666; padding: 2rem;">No orders ready</p>';
+
+            } catch (error) {
+                console.error('Error loading kitchen:', error);
+                CoffeeShop.Toast.show('Error loading kitchen orders', 'error');
+            }
+        }
+
+        // Start preparing order
+        async function startPreparing(orderId) {
+            try {
+                await CoffeeShop.OrderService.updateOrderStatus(orderId, 'PREPARING');
+                CoffeeShop.Toast.show('Order started!', 'success');
+                loadKitchen();
+            } catch (error) {
+                CoffeeShop.Toast.show('Error updating order', 'error');
+            }
+        }
+
+        // Mark order as ready
+        async function markReady(orderId) {
+            try {
+                await CoffeeShop.OrderService.updateOrderStatus(orderId, 'READY');
+                CoffeeShop.Toast.show('Order ready for delivery!', 'success');
+                loadKitchen();
+            } catch (error) {
+                CoffeeShop.Toast.show('Error updating order', 'error');
+            }
+        }
+
+        // Initial load and auto-refresh
+        loadKitchen();
+        setInterval(loadKitchen, 15000);
+    </script>
+</body>
+</html>
+

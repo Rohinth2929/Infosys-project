@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Book a Table - Bean & Brew</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="index.html" class="navbar-brand">
+                <i class="fas fa-mug-hot"></i>
+                <span>Bean & Brew</span>
+            </a>
+            <div class="navbar-menu">
+                <a href="index.html" class="navbar-link">Home</a>
+                <a href="menu.html" class="navbar-link">Menu</a>
+                <a href="#" onclick="CoffeeShop.handleLogout()" class="navbar-btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="menu-page">
+        <div class="section-header" style="margin-top: 2rem;">
+            <p class="section-subtitle">Reserve Your Spot</p>
+            <h2 class="section-title">Book a Table</h2>
+        </div>
+
+        <div style="max-width: 800px; margin: 0 auto; padding: 0 2rem;">
+            <!-- Booking Form -->
+            <div class="table-card" style="margin-bottom: 2rem;">
+                <h3><i class="fas fa-calendar-check"></i> Table Reservation</h3>
+                
+                <form id="bookingForm" style="margin-top: 1.5rem;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div class="form-group">
+                            <label for="bookingDate">Date</label>
+                            <input type="date" id="bookingDate" class="form-control" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="bookingTime">Time</label>
+                            <input type="time" id="bookingTime" class="form-control" required>
+                        </div>
+                    </div>
+                    
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
+                        <div class="form-group">
+                            <label for="guests">Number of Guests</label>
+                            <select id="guests" class="form-select">
+                                <option value="1">1 Guest</option>
+                                <option value="2" selected>2 Guests</option>
+                                <option value="3">3 Guests</option>
+                                <option value="4">4 Guests</option>
+                                <option value="5">5 Guests</option>
+                                <option value="6">6 Guests</option>
+                                <option value="7">7 Guests</option>
+                                <option value="8">8 Guests</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="tableSelect">Select Table</label>
+                            <select id="tableSelect" class="form-select">
+                                <option value="">Loading tables...</option>
+                            </select>
+                        </div>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="specialRequests">Special Requests (Optional)</label>
+                        <textarea id="specialRequests" class="form-control" rows="3" placeholder="Any special requirements or occasions?"></textarea>
+                    </div>
+                    
+                    <button type="submit" class="auth-btn" style="margin-top: 1rem;">
+                        <i class="fas fa-check"></i> Confirm Booking
+                    </button>
+                </form>
+            </div>
+
+            <!-- Available Tables -->
+            <div class="table-card">
+                <h3><i class="fas fa-chair"></i> Our Tables</h3>
+                <p style="color: #666; margin-bottom: 1rem;">View all available tables and their capacities</p>
+                
+                <div id="tablesGrid" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 1rem; margin-top: 1rem;">
+                    <p>Loading tables...</p>
+                </div>
+            </div>
+
+            <!-- My Bookings -->
+            <div class="table-card" style="margin-top: 2rem;">
+                <h3><i class="fas fa-calendar"></i> My Bookings</h3>
+                <table class="data-table" style="margin-top: 1rem;">
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>Table</th>
+                            <th>Guests</th>
+                            <th>Date & Time</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="myBookings">
+                        <tr>
+                            <td colspan="5" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script src="js/app.js"></script>
+    <script>
+        // Set minimum date to today
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('bookingDate').min = today;
+        document.getElementById('bookingDate').value = today;
+
+        // Load available tables
+        async function loadTables() {
+            try {
+                const tables = await CoffeeShop.BookingService.getAvailableTables();
+                renderTables(tables);
+                
+                // Populate table select
+                const select = document.getElementById('tableSelect');
+                select.innerHTML = tables.map(t => 
+                    `<option value="${t.tableId}">Table ${t.tableNumber} (${t.capacity} seats) - ${t.location}</option>`
+                ).join('');
+            } catch (error) {
+                console.log('Using demo tables');
+                const demoTables = [
+                    { tableId: 1, tableNumber: 'T1', capacity: 2, location: 'Window', status: 'AVAILABLE' },
+                    { tableId: 2, tableNumber: 'T2', capacity: 2, location: 'Window', status: 'AVAILABLE' },
+                    { tableId: 3, tableNumber: 'T3', capacity: 4, location: 'Main Hall', status: 'AVAILABLE' },
+                    { tableId: 4, tableNumber: 'T4', capacity: 4, location: 'Main Hall', status: 'AVAILABLE' },
+                    { tableId: 5, tableNumber: 'T5', capacity: 6, location: 'VIP Area', status: 'AVAILABLE' },
+                    { tableId: 6, tableNumber: 'T6', capacity: 6, location: 'VIP Area', status: 'AVAILABLE' }
+                ];
+                renderTables(demoTables);
+                
+                const select = document.getElementById('tableSelect');
+                select.innerHTML = demoTables.map(t => 
+                    `<option value="${t.tableId}">Table ${t.tableNumber} (${t.capacity} seats) - ${t.location}</option>`
+                ).join('');
+            }
+        }
+
+        function renderTables(tables) {
+            const grid = document.getElementById('tablesGrid');
+            grid.innerHTML = tables.map(t => `
+                <div style="background: ${t.status === 'AVAILABLE' ? 'var(--coffee-lighter)' : '#f5f5f5'}; 
+                            padding: 1rem; border-radius: 10px; text-align: center;">
+                    <i class="fas fa-chair" style="font-size: 2rem; color: var(--coffee-light); margin-bottom: 0.5rem;"></i>
+                    <h4 style="margin-bottom: 0.3rem;">Table ${t.tableNumber}</h4>
+                    <p style="font-size: 0.85rem; color: #666;">${t.capacity} seats</p>
+                    <p style="font-size: 0.75rem; color: #888;">${t.location}</p>
+                </div>
+            `).join('');
+        }
+
+        // Load user's bookings
+        async function loadMyBookings() {
+            if (!CoffeeShop.Auth.isAuthenticated()) return;
+            
+            try {
+                const user = CoffeeShop.Auth.getUser();
+                const bookings = await CoffeeShop.BookingService.getBookingsByUser(user.userId);
+                
+                document.getElementById('myBookings').innerHTML = bookings.map(b => `
+                    <tr>
+                        <td>#${b.bookingId}</td>
+                        <td>Table ${b.coffeeTable?.tableNumber || 'N/A'}</td>
+                        <td>${b.numberOfGuests}</td>
+                        <td>${new Date(b.bookingTime).toLocaleString()}</td>
+                        <td><span class="status-badge ${b.status.toLowerCase()}">${b.status}</span></td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5" style="text-align: center;">No bookings yet</td></tr>';
+            } catch (error) {
+                console.error('Error loading bookings:', error);
+            }
+        }
+
+        // Submit booking
+        document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            if (!CoffeeShop.Auth.isAuthenticated()) {
+                window.location.href = 'login.html';
+                return;
+            }
+
+            const user = CoffeeShop.Auth.getUser();
+            const bookingData = {
+                userId: user.userId,
+                tableId: parseInt(document.getElementById('tableSelect').value),
+                bookingTime: new Date(`${document.getElementById('bookingDate').value}T${document.getElementById('bookingTime').value}`).toISOString(),
+                numberOfGuests: parseInt(document.getElementById('guests').value),
+                specialRequests: document.getElementById('specialRequests').value
+            };
+
+            try {
+                await CoffeeShop.BookingService.createBooking(bookingData);
+                CoffeeShop.Toast.show('Table booked successfully!', 'success');
+                loadTables();
+                loadMyBookings();
+                e.target.reset();
+                document.getElementById('bookingDate').value = today;
+            } catch (error) {
+                CoffeeShop.Toast.show('Error booking table: ' + error.message, 'error');
+            }
+        });
+
+        loadTables();
+        loadMyBookings();
+    </script>
+</body>
+</html>
+

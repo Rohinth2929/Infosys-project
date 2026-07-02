@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Customer Dashboard - Bean & Brew</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="index.html" class="navbar-brand">
+                <i class="fas fa-mug-hot"></i>
+                <span>Bean & Brew</span>
+            </a>
+            <div class="navbar-menu">
+                <span style="color: var(--coffee-cream);">Customer Dashboard</span>
+                <a href="#" onclick="CoffeeShop.handleLogout()" class="navbar-btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <aside class="dashboard-sidebar">
+            <div class="dashboard-menu">
+                <a href="customer-dashboard.html" class="dashboard-link active">
+                    <i class="fas fa-home"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="menu.html" class="dashboard-link">
+                    <i class="fas fa-utensils"></i>
+                    <span>Browse Menu</span>
+                </a>
+                <a href="orders.html" class="dashboard-link">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>My Orders</span>
+                </a>
+                <a href="tables.html" class="dashboard-link">
+                    <i class="fas fa-chair"></i>
+                    <span>Book Table</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="dashboard-main">
+            <div class="dashboard-header">
+                <h1 class="dashboard-title">Welcome, <span id="userName">Customer</span>!</h1>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon primary">
+                        <i class="fas fa-shopping-bag"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="totalOrders">0</h3>
+                        <p>Total Orders</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon success">
+                        <i class="fas fa-chair"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="totalBookings">0</h3>
+                        <p>Table Bookings</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon warning">
+                        <i class="fas fa-dollar-sign"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="totalSpent">$0</h3>
+                        <p>Total Spent</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Actions -->
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem; margin-bottom: 2rem;">
+                <div class="table-card" style="text-align: center;">
+                    <i class="fas fa-utensils" style="font-size: 3rem; color: var(--coffee-light); margin-bottom: 1rem;"></i>
+                    <h3>Order Food & Drinks</h3>
+                    <p style="margin: 1rem 0; color: #666;">Browse our menu and place your order</p>
+                    <a href="menu.html" class="navbar-btn btn-primary">View Menu</a>
+                </div>
+                <div class="table-card" style="text-align: center;">
+                    <i class="fas fa-calendar-check" style="font-size: 3rem; color: var(--coffee-light); margin-bottom: 1rem;"></i>
+                    <h3>Book a Table</h3>
+                    <p style="margin: 1rem 0; color: #666;">Reserve your spot for a great coffee experience</p>
+                    <a href="tables.html" class="navbar-btn btn-primary">Book Now</a>
+                </div>
+            </div>
+
+            <!-- My Orders -->
+            <div class="table-card">
+                <h3>My Recent Orders</h3>
+                <table class="data-table">
+                    <thead>
+                <tr>
+                            <th>Order ID</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Payment</th>
+                            <th>Status</th>
+                            <th>Date</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="myOrders">
+                        <tr>
+                            <td colspan="5" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- My Bookings -->
+            <div class="table-card" style="margin-top: 2rem;">
+                <h3>My Table Bookings</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Booking ID</th>
+                            <th>Table</th>
+                            <th>Guests</th>
+                            <th>Time</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="myBookings">
+                        <tr>
+                            <td colspan="5" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        // Check auth and role
+        if (!CoffeeShop.requireRole(['CUSTOMER'])) {
+            throw new Error('Unauthorized');
+        }
+
+        // Load user info
+        const user = CoffeeShop.Auth.getUser();
+        document.getElementById('userName').textContent = user.name;
+
+        // Load dashboard data
+        async function loadDashboard() {
+            try {
+                const userId = user.userId;
+                
+                // Get orders
+                const orders = await CoffeeShop.OrderService.getOrdersByUser(userId);
+                document.getElementById('totalOrders').textContent = orders.length;
+                
+                const totalSpent = orders.reduce((sum, o) => sum + (o.totalPrice || 0), 0);
+                document.getElementById('totalSpent').textContent = '$' + totalSpent.toFixed(2);
+
+                // Display orders with payment status
+                document.getElementById('myOrders').innerHTML = orders.slice(0, 5).map(order => {
+                    const paymentStatus = order.paymentStatus || 'PENDING';
+                    const isPaymentPending = paymentStatus === 'PENDING' && order.status !== 'CANCELLED';
+                    const paymentBadge = paymentStatus === 'PAID' ? 'paid' : 'pending';
+                    
+                    return `
+                    <tr>
+                        <td>#${order.orderId}</td>
+                        <td>${order.orderItems?.length || 0} items</td>
+                        <td>$${order.totalPrice?.toFixed(2) || '0.00'}</td>
+                        <td><span class="status-badge ${paymentBadge}">${paymentStatus}</span></td>
+                        <td><span class="status-badge ${order.status.toLowerCase()}">${order.status}</span></td>
+                        <td>${new Date(order.createdAt).toLocaleDateString()}</td>
+                        <td>${isPaymentPending ? `<button class="btn btn-sm btn-primary" onclick="initiatePayment(${order.orderId}, ${order.totalPrice})">Pay Now</button>` : '-'}</td>
+                    </tr>
+                    `;
+                }).join('') || '<tr><td colspan="7" style="text-align: center;">No orders yet</td></tr>';
+
+                // Get bookings
+                const bookings = await CoffeeShop.BookingService.getBookingsByUser(userId);
+                document.getElementById('totalBookings').textContent = bookings.length;
+
+                // Display bookings
+                document.getElementById('myBookings').innerHTML = bookings.slice(0, 5).map(booking => `
+                    <tr>
+                        <td>#${booking.bookingId}</td>
+                        <td>${booking.coffeeTable?.tableNumber || 'N/A'}</td>
+                        <td>${booking.numberOfGuests}</td>
+                        <td>${new Date(booking.bookingTime).toLocaleString()}</td>
+                        <td><span class="status-badge ${booking.status.toLowerCase()}">${booking.status}</span></td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5" style="text-align: center;">No bookings yet</td></tr>';
+
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+            }
+        }
+
+        loadDashboard();
+
+        // Payment function
+        async function initiatePayment(orderId, amount) {
+            try {
+                // Load Razorpay SDK
+                const script = document.createElement('script');
+                script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+                document.head.appendChild(script);
+                
+                await new Promise((resolve, reject) => {
+                    script.onload = resolve;
+                    script.onerror = reject;
+                });
+
+                // Create payment link from backend
+                const paymentResponse = await CoffeeShop.PaymentService.createPaymentLink(orderId);
+                
+                // Open Razorpay checkout
+                const options = {
+                    key: window.RAZORPAY_KEY_ID,
+                    name: 'Bean & Brew Coffee',
+                    description: `Payment for Order #${orderId}`,
+                    order_id: paymentResponse.razorpayOrderId,
+                    handler: async function(response) {
+                        try {
+                            // Verify payment
+                            await CoffeeShop.PaymentService.verifyPayment(
+                                response.razorpay_order_id,
+                                response.razorpay_payment_id,
+                                response.razorpay_signature
+                            );
+                            alert('Payment successful! Order is now confirmed.');
+                            loadDashboard();
+                        } catch (error) {
+                            alert('Payment verification failed: ' + error.message);
+                        }
+                    },
+                    theme: {
+                        color: '#C9A962'
+                    }
+                };
+
+                const rzp = new Razorpay(options);
+                rzp.open();
+
+            } catch (error) {
+                console.error('Payment error:', error);
+                alert('Failed to initiate payment: ' + error.message);
+            }
+        }
+    </script>
+</body>
+</html>
+

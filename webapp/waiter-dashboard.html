@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Waiter Dashboard - Bean & Brew</title>
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="navbar-container">
+            <a href="index.html" class="navbar-brand">
+                <i class="fas fa-mug-hot"></i>
+                <span>Bean & Brew</span>
+            </a>
+            <div class="navbar-menu">
+                <span style="color: var(--coffee-cream);">Waiter Dashboard</span>
+                <a href="#" onclick="CoffeeShop.handleLogout()" class="navbar-btn btn-secondary">Logout</a>
+            </div>
+        </div>
+    </nav>
+
+    <div class="dashboard">
+        <!-- Sidebar -->
+        <aside class="dashboard-sidebar">
+            <div class="dashboard-menu">
+                <a href="waiter-dashboard.html" class="dashboard-link active">
+                    <i class="fas fa-home"></i>
+                    <span>Dashboard</span>
+                </a>
+                <a href="orders.html" class="dashboard-link">
+                    <i class="fas fa-shopping-cart"></i>
+                    <span>Orders</span>
+                </a>
+                <a href="tables.html" class="dashboard-link">
+                    <i class="fas fa-chair"></i>
+                    <span>Tables</span>
+                </a>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="dashboard-main">
+            <div class="dashboard-header">
+                <h1 class="dashboard-title">Waiter Dashboard</h1>
+                <p>Welcome, <span id="userName">Waiter</span>!</p>
+            </div>
+
+            <!-- Stats Cards -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon warning">
+                        <i class="fas fa-clock"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="pendingOrders">0</h3>
+                        <p>Pending Deliveries</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon success">
+                        <i class="fas fa-check-circle"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="readyOrders">0</h3>
+                        <p>Ready for Delivery</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon primary">
+                        <i class="fas fa-check-double"></i>
+                    </div>
+                    <div class="stat-info">
+                        <h3 id="completedToday">0</h3>
+                        <p>Completed Today</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ready Orders (Kitchen Ready) -->
+            <div class="table-card" style="margin-bottom: 2rem;">
+                <h3><i class="fas fa-bell" style="color: var(--accent-green);"></i> Ready for Delivery</h3>
+                <p style="color: #666; margin-bottom: 1rem;">Orders that are ready to be served to customers</p>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Table</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="readyOrdersTable">
+                        <tr>
+                            <td colspan="5" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- All Active Orders -->
+            <div class="table-card">
+                <h3>Active Orders</h3>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Customer</th>
+                            <th>Table</th>
+                            <th>Items</th>
+                            <th>Total</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="activeOrders">
+                        <tr>
+                            <td colspan="6" style="text-align: center;">Loading...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        // Check auth and role
+        if (!CoffeeShop.requireRole(['WAITER', 'ADMIN'])) {
+            throw new Error('Unauthorized');
+        }
+
+        // Load user info
+        const user = CoffeeShop.Auth.getUser();
+        document.getElementById('userName').textContent = user.name;
+
+        // Load dashboard data
+        async function loadDashboard() {
+            try {
+                const orders = await CoffeeShop.OrderService.getActiveOrders();
+                
+                // Pending orders
+                const pending = orders.filter(o => o.status === 'CONFIRMED' || o.status === 'PREPARING');
+                document.getElementById('pendingOrders').textContent = pending.length;
+                
+                // Ready orders
+                const ready = orders.filter(o => o.status === 'READY');
+                document.getElementById('readyOrders').textContent = ready.length;
+                
+                // Completed today
+                const today = new Date().toDateString();
+                const completed = orders.filter(o => o.status === 'DELIVERED' && new Date(o.updatedAt).toDateString() === today);
+                document.getElementById('completedToday').textContent = completed.length;
+
+                // Display ready orders
+                document.getElementById('readyOrdersTable').innerHTML = ready.map(order => `
+                    <tr>
+                        <td>#${order.orderId}</td>
+                        <td>${order.coffeeTable?.tableNumber || 'Takeaway'}</td>
+                        <td>${order.orderItems?.length || 0} items</td>
+                        <td>$${order.totalPrice?.toFixed(2) || '0.00'}</td>
+                        <td>
+                            <button class="navbar-btn btn-primary" style="padding: 0.4rem 1rem; font-size: 0.85rem;" 
+                                onclick="deliverOrder(${order.orderId})">
+                                <i class="fas fa-truck"></i> Deliver
+                            </button>
+                        </td>
+                    </tr>
+                `).join('') || '<tr><td colspan="5" style="text-align: center;">No orders ready for delivery</td></tr>';
+
+                // Display all active orders
+                document.getElementById('activeOrders').innerHTML = orders.map(order => `
+                    <tr>
+                        <td>#${order.orderId}</td>
+                        <td>${order.user?.name || 'N/A'}</td>
+                        <td>${order.coffeeTable?.tableNumber || 'Takeaway'}</td>
+                        <td>${order.orderItems?.length || 0} items</td>
+                        <td>$${order.totalPrice?.toFixed(2) || '0.00'}</td>
+                        <td><span class="status-badge ${order.status.toLowerCase()}">${order.status}</span></td>
+                    </tr>
+                `).join('') || '<tr><td colspan="6" style="text-align: center;">No active orders</td></tr>';
+
+            } catch (error) {
+                console.error('Error loading dashboard:', error);
+                CoffeeShop.Toast.show('Error loading orders', 'error');
+            }
+        }
+
+        // Deliver order
+        async function deliverOrder(orderId) {
+            try {
+                await CoffeeShop.OrderService.updateOrderStatus(orderId, 'DELIVERED');
+                CoffeeShop.Toast.show('Order marked as delivered!', 'success');
+                loadDashboard();
+            } catch (error) {
+                CoffeeShop.Toast.show('Error updating order', 'error');
+            }
+        }
+
+        // Refresh every 30 seconds
+        loadDashboard();
+        setInterval(loadDashboard, 30000);
+    </script>
+</body>
+</html>
+
